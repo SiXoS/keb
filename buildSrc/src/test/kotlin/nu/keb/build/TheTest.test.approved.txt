@@ -1,0 +1,24 @@
+package nu.keb.build.test
+
+import nu.keb.core.state.SString
+
+import nu.keb.core.utils.Cloneable
+
+class UserState(val userName: SString, ): Cloneable<UserState> {
+  fun clone(): UserState {
+    return UserState(
+      userName.clone(),
+    )
+  }
+  fun updateFrom(source: UserState) {
+    userName.updateFrom(source.userName)
+  }
+  companion object {
+    fun fromJson(json: JsonElement): UserState {
+      val jsonObject = json.jsonObject
+      return UserState(
+        jsonObject.get("userName")!!.jsonPrimitive.content,
+      )
+    }
+  }
+}

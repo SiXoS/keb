@@ -1,0 +1,10 @@
+{
+  "name": "keb-wasm",
+  "version": "1.0.0-SNAPSHOT",
+  "main": "keb-wasm.mjs",
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": []
+}

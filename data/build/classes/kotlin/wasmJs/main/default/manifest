@@ -1,0 +1,12 @@
+abi_version=2.2.0
+builtins_platform=WASM
+compiler_version=2.2.20-RC2
+depends=kotlin
+ir_signature_versions=1,2
+jsOutputName=keb-data
+language_features=+AllowAnyAsAnActualTypeForExpectInterface +JsAllowImplementingFunctionInterface +JsAllowValueClassesInExternals +MultiPlatformProjects
+metadata_version=1.4.1
+serializedIrFileFingerprints=35km5cnds9m54.2wrvb4zvmwjz5
+serializedKlibFingerprint=1o38eocv4o0ut.1ta4k4j55a59l
+unique_name=me.user\:data
+wasm_targets=wasm-js

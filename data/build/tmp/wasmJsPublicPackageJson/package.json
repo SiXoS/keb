@@ -1,0 +1,10 @@
+{
+  "name": "keb-data",
+  "version": "1.0.0-SNAPSHOT",
+  "main": "keb-data.mjs",
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": []
+}

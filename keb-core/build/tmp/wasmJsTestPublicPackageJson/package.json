@@ -1,0 +1,10 @@
+{
+  "name": "keb-keb-core-test",
+  "version": "1.0.0-SNAPSHOT",
+  "main": "keb-keb-core-test.mjs",
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": []
+}

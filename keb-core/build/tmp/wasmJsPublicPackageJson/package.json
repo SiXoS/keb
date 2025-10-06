@@ -1,0 +1,10 @@
+{
+  "name": "keb-keb-core",
+  "version": "1.0.0-SNAPSHOT",
+  "main": "keb-keb-core.mjs",
+  "devDependencies": {},
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": []
+}

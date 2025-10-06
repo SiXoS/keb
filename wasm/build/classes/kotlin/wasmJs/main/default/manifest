@@ -1,0 +1,12 @@
+abi_version=2.2.0
+builtins_platform=WASM
+compiler_version=2.2.20-RC2
+depends=kotlin org.jetbrains.kotlinx\:kotlinx-browser
+ir_signature_versions=1,2
+jsOutputName=keb-wasm
+language_features=+AllowAnyAsAnActualTypeForExpectInterface +JsAllowImplementingFunctionInterface +JsAllowValueClassesInExternals +MultiPlatformProjects
+metadata_version=1.4.1
+serializedIrFileFingerprints=kxdyqdpn99c9.1qun042495of2 3squcvy766wac.26c461wtaitnz 1hzw1mu6xrv4.2qv6n6s3ayzg5 2deszgt3vpy42.15kh9dsjrfnxk 25jnuqiplpn6p.1hzfyem7r2uet 3i59ifcs093mc.h3l73kgfu9fx 2c8fi7kkbrhlj.17lmui8d43q2v 3l3frl04jctjs.3o1qhyr3tythz j0w4d4xj748g.m0f2jj63mpbq 1p4e7frqfp95h.233snkoouwega 2xrbhbosbdp9.119jiyu2h54at 2qxu2t36ojgfx.3cl4zp1q7k6fz 2dw3nwywhgyfw.rrmgt222um90 3vu3o1gksf37q.2zdpduinksaar 16y50l73lfx9x.kvlptsy65t0p
+serializedKlibFingerprint=ontow9hvxf00.1fbr3yn4wbfuv
+unique_name=me.user\:wasm
+wasm_targets=wasm-js
