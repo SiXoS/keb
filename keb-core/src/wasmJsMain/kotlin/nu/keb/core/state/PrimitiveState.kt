@@ -6,11 +6,13 @@ sealed class PrimitiveState<T, Self : PrimitiveState<T, Self>>(value: T) : Reada
 
     var value: T = value
         set(value) {
-            field = value
-            notifyListeners()
+            if (field != value) {
+                field = value
+                notifyListeners()
+            }
         }
     var listenerId = 0
-    val listeners = mutableMapOf<Int, (T) -> Unit>()
+    val listeners = HashMap<Int, (T) -> Unit>()
 
     override fun getValue(): T = value
 
@@ -21,6 +23,7 @@ sealed class PrimitiveState<T, Self : PrimitiveState<T, Self>>(value: T) : Reada
     override fun listen(onModify: (T) -> Unit): () -> Unit {
         val id = listenerId++
         listeners[id] = onModify
+        onModify(value)
         return { listeners.remove(id) }
     }
 
@@ -52,9 +55,13 @@ class SLong(value: Long) : PrimitiveState<Long, SLong>(value) {
     }
 }
 
-class SBool(value: Boolean) : PrimitiveState<Boolean, SBool>(value) {
-    override fun clone(): SBool {
-        return SBool(value)
+class SBoolean(value: Boolean) : PrimitiveState<Boolean, SBoolean>(value) {
+    override fun clone(): SBoolean {
+        return SBoolean(value)
+    }
+
+    fun toggle() {
+        value = !value
     }
 }
 
@@ -88,9 +95,9 @@ class SOLong(value: Long?) : PrimitiveState<Long?, SOLong>(value) {
     }
 }
 
-class SOBool(value: Boolean?) : PrimitiveState<Boolean?, SOBool>(value) {
-    override fun clone(): SOBool {
-        return SOBool(value)
+class SOBoolean(value: Boolean?) : PrimitiveState<Boolean?, SOBoolean>(value) {
+    override fun clone(): SOBoolean {
+        return SOBoolean(value)
     }
 }
 

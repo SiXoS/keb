@@ -19,6 +19,7 @@ class MappedState<T,I>(parentState: ReadableState<I>, val mapper: (input: I) -> 
     override fun listen(onModify: (T) -> Unit): () -> Unit {
         val id = listenerId++
         listeners[id] = onModify
+        onModify(value)
         return { listeners.remove(id) }
     }
 

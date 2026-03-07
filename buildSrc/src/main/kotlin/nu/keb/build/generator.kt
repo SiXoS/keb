@@ -2,82 +2,144 @@ package nu.keb.build
 
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.tree.ClassNode
-import java.io.File
 import java.io.InputStream
 import java.lang.constant.ClassDesc
+import kotlin.collections.mutableSetOf
+import kotlin.metadata.KmClassifier
+import kotlin.metadata.KmType
+import kotlin.metadata.isNullable
+import kotlin.metadata.isVar
+import kotlin.metadata.jvm.KotlinClassMetadata
 
-fun generateFrom(file: InputStream, packageName: String): String {
+data class GenerationResult(
+    val filePath: String,
+    val content: String,
+)
+
+data class InheritanceInfo(
+    val parent: String,
+)
+
+fun generateFrom(file: InputStream): GenerationResult {
     val classNode = file.toClassNode()
-    if (classNode.superName != "java/lang/Object") {
-        throw IllegalArgumentException("Does not support objects with inheritance")
+    val kotlinData = classNode.readMetadataLenient()
+    val kotlinClass: KotlinClassMetadata.Class? = when (kotlinData) {
+        is KotlinClassMetadata.Class -> kotlinData
+        else -> null
     }
-    val output = StringBuilder("package $packageName\n\n")
-    output.append("import nu.keb.core.state.SString\n\n")
+    val inheritanceInfo = if (classNode.superName != "java/lang/Object") {
+        InheritanceInfo(classNode.superName.replace("/", "."))
+    } else {
+        null
+    }
+    val packagePath = packagePath(classNode.name)
+    val output = StringBuilder("package ${packagePath.replace("/", ".")}\n\n")
+    output.append("import nu.keb.core.state.*\n")
+    output.append("import nu.keb.core.utils.JsonReaders\n")
     output.append("import nu.keb.core.utils.Cloneable\n\n")
+    output.append("import kotlinx.serialization.json.*\n\n")
     val baseName = baseName(classNode.name)
-    output.append("class ${baseName}State(")
+    val isSealed = kotlinClass?.kmClass?.sealedSubclasses?.isNotEmpty()
+    if (isSealed == true) {
+        output.append("sealed ")
+    }
+    output.appendLine("class ${baseName}State<SELF: ${baseName}State<SELF>>(")
 
-    val fields = mutableListOf<String>()
-    classNode.fields.forEach { field ->
-        println("desc: " + String::class.java.descriptorString())
-        val type = ClassDesc.ofInternalName(field.desc.replace(";", ""))
-        val kotlinType = kotlinType(type)
-        output.append("val ${field.name}: SString, ")
-        fields.add(field.name)
+    val parameters = mutableListOf<KParam>()
+    kotlinClass?.kmClass?.constructors?.firstOrNull()?.valueParameters?.forEach { param ->
+        val isOptional = param.type.isNullable
+        val kotlinProps = kotlinClass.kmClass.properties.find { it.name == param.name }
+        val kParam = KParam(
+            param.name,
+            KType.fromField(param.type, isOptional, param.name, kotlinProps),
+            kotlinProps != null
+        )
+        parameters.add(kParam)
+    }
+    parameters.forEach {
+        output.append("  ")
+        if (it.isField) {
+            output.append("val ")
+        }
+        output.append("${it.name}: ")
+        if (it.type.isPrimitiveVal) {
+            output.append(it.type.plainType)
+        } else {
+            output.append(it.type.stateAnalog)
+        }
+        output.appendLine(",")
+    }
+    output.append("): ")
+    if (inheritanceInfo != null) {
+        output.append("${inheritanceInfo.parent}State<SELF>(")
+        output.append(parameters.filter { !it.isField }.joinToString(", ") { it.name })
+        output.append("), ")
+    }
+    output.appendLine("Cloneable<SELF> {")
+
+    if (isSealed != true) {
+        output.appendLine("  override fun clone(): SELF {")
+        output.appendLine("    return ${baseName}State(")
+        parameters.forEach { param ->
+            if (param.type.isPrimitiveVal) {
+                output.appendLine("      ${param.name},")
+            } else {
+                output.appendLine("      ${param.name}.clone(),")
+            }
+        }
+        output.appendLine("    ) as SELF")
+        output.appendLine("  }")
     }
 
-    output.appendLine("): Cloneable<${baseName}State> {")
-
-    output.appendLine("  fun clone(): ${baseName}State {")
-    output.appendLine("    return ${baseName}State(")
-    fields.forEach { field ->
-        output.appendLine("      ${field}.clone(),")
+    if (inheritanceInfo != null) {
+        output.appendLine("  override fun updateFrom(source: SELF) {")
+        output.appendLine("    super.updateFrom(source)")
+    } else {
+        output.appendLine("  open fun updateFrom(source: SELF) {")
     }
-    output.appendLine("    )")
+    parameters.filter { it.isField }.forEach { field ->
+        if (field.type.isPrimitiveVal) {
+            // TODO can't change val. Should we verify that they are the same?
+        } else {
+            output.appendLine("    ${field.name}.updateFrom(source.${field.name})")
+        }
+    }
     output.appendLine("  }")
-
-    output.appendLine("  fun updateFrom(source: ${baseName}State) {")
-    fields.forEach { field ->
-        output.appendLine("    ${field}.updateFrom(source.$field)")
-    }
-    output.appendLine("  }")
-
 
     output.appendLine("  companion object {")
-    output.appendLine("    fun fromJson(json: JsonElement): ${baseName}State {")
-    output.appendLine("      val jsonObject = json.jsonObject")
-    output.appendLine("      return ${baseName}State(")
-    fields.forEach { field ->
-        output.appendLine("        jsonObject.get(\"$field\")!!.jsonPrimitive.content,")
+    output.appendLine("    fun fromJson(json: JsonObject, path: List<String>): ${baseName}State<*> {")
 
+    if (isSealed == true) {
+        output.appendLine("      val clazz = JsonReaders.getString(json.get(\"clazz\"), path.plus(\"clazz\"))")
+        output.appendLine("      return when (clazz) {")
+        kotlinClass.kmClass.sealedSubclasses.forEach { subClass ->
+            val subClassName = subClass.replace("/", ".")
+            output.appendLine("        \"$subClassName\" -> ${subClassName}State.fromJson(json, path)")
+        }
+        output.appendLine("        else -> error(\"Unknown subclass '\$clazz' when reading '${baseName}State' at \${path.joinToString(\".\")}\")")
+        output.appendLine("      }")
+    } else {
+        output.appendLine("      return ${baseName}State(")
+        parameters.forEach { field ->
+            output.appendLine("        ${field.type.jsonReader.toMethod()},")
+        }
+        output.appendLine("      )")
     }
-    output.appendLine("      )")
     output.appendLine("    }")
     output.appendLine("  }")
 
     output.appendLine("}")
-    return output.toString()
-}
-
-private fun kotlinType(type: ClassDesc): String {
-    return if (type.isClassOrInterface) {
-        val className = type.packageName() + "." + type.displayName()
-        if (className.startsWith("Ljava.lang.")) {
-            className.replace("Ljava.lang.", "")
-        } else {
-            className
-        }
-    } else if (type.isArray) {
-        val innerType = kotlinType(type.arrayType())
-        "$innerType[]"
-    } else {
-        type.displayName().substring(0, 1).uppercase() + type.displayName().substring(1)
-    }
+    return GenerationResult(classNode.name + ".kt", output.toString())
 }
 
 private fun baseName(qualifiedName: String): String {
     val lastIndexOfSlash = qualifiedName.lastIndexOf("/")
     return qualifiedName.substring(lastIndexOfSlash + 1)
+}
+
+private fun packagePath(qualifiedName: String): String {
+    val lastIndexOfSlash = qualifiedName.lastIndexOf("/")
+    return qualifiedName.substring(0, lastIndexOfSlash)
 }
 
 fun InputStream.toClassNode(): ClassNode {

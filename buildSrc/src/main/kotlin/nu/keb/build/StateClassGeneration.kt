@@ -12,9 +12,11 @@ import org.gradle.api.tasks.TaskAction
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.tree.ClassNode
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.lang.constant.ClassDesc
 
-abstract class StateClassGeneration: DefaultTask() {
+abstract class StateClassGeneration : DefaultTask() {
 
     @get:InputFiles
     @get:SkipWhenEmpty
@@ -46,44 +48,16 @@ abstract class StateClassGeneration: DefaultTask() {
         val classFiles = sources.asFileTree.matching { it.include("**/$packagePath/**/*.class") }
             .files
 
-
-        for (file in classFiles) {
-
-            /*val packageDir = File(outputDir, packageName(classNode.name))
-            packageDir.mkdirs()
-            val outFile = File(packageDir, "$baseName.kt")
-            if (outFile.exists()) {
-                outFile.delete()
-            }
-            outFile.createNewFile()
-            outFile.writeText(output.toString())*/
+        classFiles.forEach { classFile ->
+            FileInputStream(classFile)
+                .use { fis ->
+                    val result = generateFrom(fis)
+                    val outFile = File(outputDir, result.filePath)
+                    outFile.parentFile.mkdirs()
+                    FileOutputStream(outFile).use { fos ->
+                        fos.writer(Charsets.UTF_8).use { it.write(result.content) } }
+                }
         }
 
-    }
-
-    private fun kotlinType(type: ClassDesc): String {
-        return if (type.isClassOrInterface) {
-            val className = type.packageName() + "." + type.displayName()
-            if (className.startsWith("Ljava.lang.")) {
-                className.replace("Ljava.lang.", "")
-            } else {
-                className
-            }
-        } else if (type.isArray) {
-            val innerType = kotlinType(type.arrayType())
-            "$innerType[]"
-        } else {
-            type.displayName().substring(0, 1).uppercase() + type.displayName().substring(1)
-        }
-    }
-
-    private fun baseName(qualifiedName: String): String {
-        val lastIndexOfSlash = qualifiedName.lastIndexOf("/")
-        return qualifiedName.substring(lastIndexOfSlash + 1)
-    }
-
-    private fun packageName(qualifiedName: String): String {
-        val lastIndexOfDot = qualifiedName.lastIndexOf("/")
-        return qualifiedName.substring(0, lastIndexOfDot)
     }
 }

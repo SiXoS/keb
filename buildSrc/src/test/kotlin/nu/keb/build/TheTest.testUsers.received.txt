@@ -1,0 +1,27 @@
+package nu.keb.build.testsources
+
+import nu.keb.core.state.*
+import nu.keb.core.utils.JsonReaders
+import nu.keb.core.utils.Cloneable
+
+import kotlinx.serialization.json.*
+
+class UsersState<SELF: UsersState<SELF>>(
+  val usersById: SM<String, nu.keb.build.testsources.UserState<*>>,
+): Cloneable<SELF> {
+  override fun clone(): SELF {
+    return UsersState(
+      usersById.clone(),
+    ) as SELF
+  }
+  open fun updateFrom(source: SELF) {
+    usersById.updateFrom(source.usersById)
+  }
+  companion object {
+    fun fromJson(json: JsonObject, path: List<String>): UsersState<*> {
+      return UsersState(
+        SM<String, nu.keb.build.testsources.UserState<*>>(JsonReaders.getMap(json.get("usersById"), path.plus("usersById"), { json, path -> JsonReaders.getString(json, path, ) },{ json, path -> JsonReaders.getObject(json, path, { json, path -> nu.keb.build.testsources.UserState.fromJson(json, path) }) })),
+      )
+    }
+  }
+}

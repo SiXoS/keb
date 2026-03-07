@@ -1,150 +1,65 @@
 package nu.keb.core.state
 
-open class SM<K,T>(): MutableMap<K,T> {
+import nu.keb.core.state.collections.MapChangeEvent
+import nu.keb.core.state.collections.MutableStateMap
 
-    private val delegate = LinkedHashMap<K, T>()
+open class SM<K,V>(original: Map<K, V>? = null): MutableStateMap<K,V> {
+    override val size = SInt(0)
     private var listenerId = 0
-    private val listeners = mutableMapOf<Int, (key: K, value: T?) -> Unit>()
+    private val delegate = if (original != null) LinkedHashMap<K, V>(original) else LinkedHashMap<K, V>()
+    private val listeners = HashMap<Int, (MapChangeEvent<K,V>) -> Unit>()
 
-    override val size: Int
-        get() = delegate.size
-    override val keys: MutableSet<K>
-        get() = SS(this, delegate.keys)
-    override val values: MutableCollection<T>
-        get() = delegate.values
-    override val entries: MutableSet<MutableMap.MutableEntry<K, T>>
-        get() = SSE(this, delegate.entries)
+    constructor(vararg pairs: Pair<K,V>): this(pairs.toMap())
+    constructor(list: Collection<V>, keyMapper: (V) -> K): this(list.associateBy(keyMapper))
 
-    fun listen(listener: (key: K, value: T?) -> Unit): () -> Unit {
+    override fun getValue(): MapChangeEvent<K, V> {
+        return MapChangeEvent.Value<K,V>(delegate)
+    }
+
+    override fun listen(onModify: (MapChangeEvent<K, V>) -> Unit): () -> Unit {
         val thisId = listenerId++
-        listeners.put(thisId, listener)
+        listeners.put(thisId, onModify)
+        onModify(getValue())
         return { listeners.remove(thisId) }
     }
 
-    internal fun modified(k: K, value: T?): T? {
-        listeners.forEach { it.value.invoke(k, value) }
-        return value
+    private fun modified(event: MapChangeEvent<K,V>) {
+        listeners.forEach { it.value.invoke(event) }
     }
 
-    override fun put(key: K, value: T): T? {
-        val temp = delegate.put(key, value)
-        modified(key, value)
-        return temp
+    override fun set(key: K, value: V) {
+        delegate[key] = value
+        modified(MapChangeEvent.Put(delegate, key, value))
     }
 
-    override fun remove(key: K): T? {
-        val temp = delegate.remove(key)
-        modified(key, null)
-        return temp
+    override fun get(key: K) = map { it.rawMap[key] }
+
+    override fun put(key: K, value: V): V? {
+        val oldValue = delegate.put(key, value)
+        modified(MapChangeEvent.Put(delegate, key, value))
+        return oldValue
     }
 
-    override fun putAll(from: Map<out K, T>) {
-        delegate.putAll(from)
-        from.entries.forEach { (k, v) -> modified(k, v) }
+    override fun remove(key: K): V? {
+        val oldValue = delegate.remove(key)
+        modified(MapChangeEvent.Remove(delegate, key))
+        return oldValue
     }
 
     override fun clear() {
-        val allKeys = delegate.keys.toSet()
         delegate.clear()
-        allKeys.forEach { modified(it, null) }
+        modified(MapChangeEvent.Clear(delegate))
     }
 
-    override fun isEmpty(): Boolean {
-        return delegate.isEmpty()
+    override fun containsKey(key: K) = map { it.rawMap.containsKey(key) }
+
+    fun clone(): SM<K,V> {
+        return SM<K,V>(LinkedHashMap(delegate))
     }
 
-    override fun containsKey(key: K) = delegate.containsKey(key)
-
-    override fun containsValue(value: T) = delegate.containsValue(value)
-
-    override fun get(key: K) = delegate[key]
-}
-
-private class SS<K, V>(val parentMap: SM<K, V>, val delegate: MutableSet<K>): AbstractMutableSet<K>() {
-    override fun add(element: K) = throw UnsupportedOperationException()
-
-    override fun addAll(elements: Collection<K>) = throw UnsupportedOperationException()
-
-    override fun clear() = parentMap.clear()
-
-    override fun iterator() = SMutableIterator(parentMap, delegate.iterator())
-
-    override fun remove(element: K) = parentMap.remove(element) != null
-
-    override fun removeAll(elements: Collection<K>): Boolean {
-        return elements.any { remove(it) }
-    }
-
-    override fun retainAll(elements: Collection<K>): Boolean {
-        return super.retainAll(elements)
-    }
-
-    override fun contains(element: K) = delegate.contains(element)
-
-    override fun containsAll(elements: Collection<K>) = delegate.containsAll(elements)
-
-    override fun isEmpty() = delegate.isEmpty()
-
-    override val size: Int
-        get() = delegate.size
-}
-
-private class SMutableIterator<K, V>(val parentMap: SM<K, V>, val delegate: MutableIterator<K>): MutableIterator<K> {
-    private var current: K? = null
-    override fun remove() {
-        delegate.remove()
-        parentMap.modified(current!!, null)
-    }
-
-    override fun hasNext() = delegate.hasNext()
-
-    override fun next(): K {
-        current = delegate.next()
-        return current!!
-    }
-}
-
-private class SSE<K, V>(val parentMap: SM<K, V>, val delegate: MutableSet<MutableMap.MutableEntry<K, V>>): AbstractMutableSet<MutableMap.MutableEntry<K, V>>() {
-    override fun add(element: MutableMap.MutableEntry<K, V>) = throw UnsupportedOperationException()
-
-    override fun addAll(elements: Collection<MutableMap.MutableEntry<K, V>>) = throw UnsupportedOperationException()
-
-    override fun clear() = parentMap.clear()
-
-    override fun iterator() = SEMutableIterator(parentMap, delegate.iterator())
-
-    override fun remove(element: MutableMap.MutableEntry<K, V>) = parentMap.remove(element.key) != null
-
-    override fun removeAll(elements: Collection<MutableMap.MutableEntry<K, V>>): Boolean {
-        return elements.any { remove(it) }
-    }
-
-    override fun retainAll(elements: Collection<MutableMap.MutableEntry<K, V>>): Boolean {
-        return super.retainAll(elements)
-    }
-
-    override fun contains(element: MutableMap.MutableEntry<K, V>) = delegate.contains(element)
-
-    override fun containsAll(elements: Collection<MutableMap.MutableEntry<K, V>>) = delegate.containsAll(elements)
-
-    override fun isEmpty() = delegate.isEmpty()
-
-    override val size: Int
-        get() = delegate.size
-}
-
-
-private class SEMutableIterator<K, V>(val parentMap: SM<K, V>, val delegate: MutableIterator<MutableMap.MutableEntry<K, V>>): MutableIterator<MutableMap.MutableEntry<K, V>> {
-    private var current: MutableMap.MutableEntry<K, V>? = null
-    override fun remove() {
-        delegate.remove()
-        parentMap.modified(current!!.key, null)
-    }
-
-    override fun hasNext() = delegate.hasNext()
-
-    override fun next(): MutableMap.MutableEntry<K, V> {
-        current = delegate.next()
-        return current!!
+    fun updateFrom(from: SM<K,V>) {
+        delegate.clear()
+        delegate.putAll(from.delegate)
+        modified(MapChangeEvent.Value<K,V>(this.delegate))
     }
 }

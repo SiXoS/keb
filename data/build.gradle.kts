@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    kotlin("plugin.serialization") version "2.2.0"
 }
 
 group = "me.user"
@@ -36,6 +37,7 @@ kotlin {
 
         wasmJsMain.dependencies {
             implementation(project(":keb-core"))
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
         }
     }
 }

@@ -15,6 +15,7 @@ repositories {
 
 kotlin {
     wasmJs {
+        binaries.executable()
         browser()
     }
 

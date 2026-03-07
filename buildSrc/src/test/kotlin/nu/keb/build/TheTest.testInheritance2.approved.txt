@@ -1,0 +1,31 @@
+package nu.keb.build.testsources.inheritance
+
+import nu.keb.core.state.*
+import nu.keb.core.utils.JsonReaders
+import nu.keb.core.utils.Cloneable
+
+import kotlinx.serialization.json.*
+
+class BikeState<SELF: BikeState<SELF>>(
+  color: String,
+  val hasSupportWheels: Boolean,
+): nu.keb.build.testsources.inheritance.VehicleState<SELF>(color), Cloneable<SELF> {
+  override fun clone(): SELF {
+    return BikeState(
+      color,
+      hasSupportWheels,
+    ) as SELF
+  }
+  override fun updateFrom(source: SELF) {
+    super.updateFrom(source)
+    assert(hasSupportWheels == source.hasSupportWheels)
+  }
+  companion object {
+    fun fromJson(json: JsonObject, path: List<String>): BikeState<*> {
+      return BikeState(
+        JsonReaders.getString(json.get("color"), path.plus("color")),
+        JsonReaders.getBoolean(json.get("hasSupportWheels"), path.plus("hasSupportWheels")),
+      )
+    }
+  }
+}

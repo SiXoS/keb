@@ -20,6 +20,7 @@ class States<R>(val mapper: () -> R, states: List<ReadableState<*>>): ReadableSt
     override fun listen(onModify: (R) -> Unit): () -> Unit {
         val id = listenerId++
         listeners[id] = onModify
+        onModify(value)
         return { listeners.remove(id) }
     }
 }

@@ -1,0 +1,25 @@
+package nu.keb.build.testsources.inheritance
+
+import nu.keb.core.state.*
+import nu.keb.core.utils.JsonReaders
+import nu.keb.core.utils.Cloneable
+
+import kotlinx.serialization.json.*
+
+sealed class VehicleState<SELF: VehicleState<SELF>>(
+  val color: String,
+): Cloneable<SELF> {
+  open fun updateFrom(source: SELF) {
+    assert(color == source.color)
+  }
+  companion object {
+    fun fromJson(json: JsonObject, path: List<String>): VehicleState<*> {
+      val clazz = JsonReaders.getString(json.get("clazz"), path.plus("clazz"))
+      return when (clazz) {
+        "nu.keb.build.testsources.inheritance.Bike" -> nu.keb.build.testsources.inheritance.BikeState.fromJson(json, path)
+        "nu.keb.build.testsources.inheritance.Car" -> nu.keb.build.testsources.inheritance.CarState.fromJson(json, path)
+        else -> error("Unknown subclass '$clazz' when reading 'VehicleState' at ${path.joinToString(".")}")
+      }
+    }
+  }
+}
